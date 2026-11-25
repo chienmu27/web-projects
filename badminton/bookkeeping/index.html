@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>球隊收支</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Phosphor Icons CDN -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- Google Identity Services (GIS) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-slate-200">
+      <div>
+        <h1 class="text-3xl font-bold text-slate-800 flex items-center gap-2">
+          <i class="ph ph-wallet text-indigo-600"></i> 球隊收支
+        </h1>
+        <p class="text-sm text-slate-500 mt-1">指導費、訓練、比賽收支</p>
+      </div>
+
+      <!-- 右上方：管理者 Google 登入狀態區 -->
+      <div class="mt-4 md:mt-0 flex items-center gap-3">
+        <!-- 未登入狀態按鈕 -->
+        <div id="googleBtnContainer"></div>
+        
+        <!-- 已登入狀態顯示 -->
+        <div id="userInfoContainer" class="hidden flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
+          <img id="userAvatar" src="" class="w-7 h-7 rounded-full border border-slate-200" alt="Avatar">
+          <div class="text-xs">
+            <span class="font-bold text-slate-700 block" id="userName">管理者</span>
+            <span class="text-slate-400 text-[10px]" id="userEmailDisplay"></span>
+          </div>
+          <button id="logoutBtn" title="登出" class="ml-2 text-slate-400 hover:text-rose-500 transition">
+            <i class="ph ph-sign-out text-base"></i>
+          </button>
+        </div>
+
+        <button id="refreshBtn" class="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 transition font-medium text-sm">
+          <i class="ph ph-arrows-clockwise text-slate-600"></i> 重新載入
+        </button>
+      </div>
+    </header>
+
+    <!-- 總結餘 & 當月摘要 Dashboard -->
+    <section class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">當前總結餘</span>
+        <div class="text-2xl font-bold mt-2" id="totalBalance">NT$ 0</div>
+        <p class="text-xs text-slate-400 mt-1">基金累計</p>
+      </div>
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-500">歷史總收入</span>
+        <div class="text-2xl font-bold mt-2 text-emerald-600" id="totalIncome">NT$ 0</div>
+        <p class="text-xs text-slate-400 mt-1">全期入帳總額</p>
+      </div>
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+        <span class="text-xs font-semibold uppercase tracking-wider text-rose-500">歷史總支出</span>
+        <div class="text-2xl font-bold mt-2 text-rose-600" id="totalExpense">NT$ 0</div>
+        <p class="text-xs text-slate-400 mt-1">全期開銷總額</p>
+      </div>
+      <div class="bg-indigo-50 p-5 rounded-2xl border border-indigo-100 flex flex-col justify-between">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700">月份統計過濾</span>
+          <select id="monthFilter" class="w-full mt-2 bg-white border border-indigo-200 text-sm rounded-lg p-2 font-medium focus:ring-2 focus:ring-indigo-400 outline-none">
+            <option value="ALL">全部歷史紀錄</option>
+          </select>
+        </div>
+        <div class="mt-2 text-xs text-indigo-600 font-medium" id="selectedMonthSummary">檢視所有歷史明細，可使用下拉選單篩選月份</div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- 記帳表單 (含登入授權遮罩) -->
+      <section class="relative bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
+        
+        <!-- 🔒 未登入時的提示鎖定遮罩 -->
+        <div id="authLockMask" class="absolute inset-0 bg-white/85 backdrop-blur-[2px] rounded-2xl z-10 flex flex-col items-center justify-center p-6 text-center">
+          <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3 text-2xl shadow-sm">
+            <i class="ph ph-lock-key"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">請登入管理者帳號</h3>
+          <p class="text-xs text-slate-500 mt-1 max-w-[220px]">
+            僅限管理者 (<span class="text-indigo-600 font-mono">chienmu@dhips.ttct.edu.tw</span>) 具備記帳同步權限。
+          </p>
+        </div>
+
+        <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <i class="ph ph-plus-circle text-indigo-600 text-xl"></i> 新增收支記錄
+        </h2>
+        <form id="recordForm" class="space-y-4">
+          <!-- 日期 -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">記帳日期</label>
+            <input type="date" id="formDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+
+          <!-- 1. 姓名：改為選填，支援下拉或手動填寫 -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">
+              姓名 (選填，可下拉選取或直接填寫)
+            </label>
+            <input type="text" list="nameList" id="formName" placeholder="請選擇或自行填寫姓名" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            <datalist id="nameList"></datalist>
+          </div>
+
+          <!-- 記帳類型開關 -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">類型選擇</label>
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-lg">
+              <button type="button" id="btnTypeIncome" class="py-1.5 text-xs font-semibold rounded-md bg-white text-emerald-600 shadow-sm transition">收入 (+)</button>
+              <button type="button" id="btnTypeExpense" class="py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-rose-600 transition">支出 (-)</button>
+            </div>
+          </div>
+
+          <!-- 2. 收入欄位：支援下拉或自行填寫 -->
+          <div id="incomeFields">
+            <label class="block text-xs font-medium text-slate-600 mb-1">收入品項 (可自填或下拉選擇)</label>
+            <input type="text" list="incomeList" id="formIncomeItem" placeholder="選擇填寫品項" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+            <datalist id="incomeList"></datalist>
+
+            <label class="block text-xs font-medium text-slate-600 mt-3 mb-1">收入金額</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-sm">NT$</span>
+              <input type="number" id="formIncomeAmount" min="0" placeholder="0" class="w-full pl-10 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+            </div>
+          </div>
+
+          <!-- 支出欄位：支援下拉或自行填寫 -->
+          <div id="expenseFields" class="hidden">
+            <label class="block text-xs font-medium text-slate-600 mb-1">支出品項 (可自填或下拉選擇)</label>
+            <input type="text" list="expenseList" id="formExpenseItem" placeholder="選擇填寫品項" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none">
+            <datalist id="expenseList"></datalist>
+
+            <label class="block text-xs font-medium text-slate-600 mt-3 mb-1">支出金額</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-sm">NT$</span>
+              <input type="number" id="formExpenseAmount" min="0" placeholder="0" class="w-full pl-10 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none">
+            </div>
+          </div>
+
+          <!-- 備註 -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">備註 (選填)</label>
+            <textarea id="formNote" rows="2" placeholder="備註說明事項..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+          </div>
+
+          <!-- 儲存按鈕 -->
+          <button type="submit" id="submitBtn" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+            <i class="ph ph-paper-plane-tilt"></i> 儲存並同步至試算表
+          </button>
+        </form>
+      </section>
+
+      <!-- 收支明細清單 -->
+      <section class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <i class="ph ph-receipt text-indigo-600 text-xl"></i> 收支紀錄明細
+          </h2>
+          <span id="recordCount" class="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">共 0 筆</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-400 font-medium text-xs">
+                <th class="py-3 px-2">日期</th>
+                <th class="py-3 px-2">姓名</th>
+                <th class="py-3 px-2">品項</th>
+                <th class="py-3 px-2 text-right">金額</th>
+                <th class="py-3 px-2">備註</th>
+              </tr>
+            </thead>
+            <tbody id="recordTableBody" class="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td colspan="5" class="py-8 text-center text-slate-400">
+                  <div class="flex flex-col items-center gap-2">
+                    <i class="ph ph-spinner-gap animate-spin text-2xl text-indigo-500"></i>
+                    <span>讀取資料中...</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ⚙️ 核心設定區（請填入您的設定）
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycby_Gap7h9kPjMkVlyhyuUSaxq51Z1NYLyUWO14V1ZmkWRV5ioPHZIpmnI0MoAkuPaLqGw/exec';
+    const GOOGLE_CLIENT_ID = '341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com'; // 第一步申請的 OAuth Client ID
+    const ADMIN_EMAIL = 'chienmu@dhips.ttct.edu.tw'; // 管理者信箱
+
+    let appState = {
+      records: [],
+      summary: {},
+      currentType: 'income',
+      currentUser: null // 登入的使用者資訊 { email, name, picture }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('formDate').valueAsDate = new Date();
+      fetchData();
+      bindEvents();
+      initGoogleAuth();
+    });
+
+    // 初始化 Google OAuth 登入
+    function initGoogleAuth() {
+      if (typeof google === 'undefined') {
+        setTimeout(initGoogleAuth, 300);
+        return;
+      }
+
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleCredentialResponse,
+        auto_select: false
+      });
+
+      google.accounts.id.renderButton(
+        document.getElementById('googleBtnContainer'),
+        { theme: 'outline', size: 'medium', text: 'signin_with', shape: 'pill' }
+      );
+    }
+
+    // 處理 Google 登入回傳的 Token
+    function handleGoogleCredentialResponse(response) {
+      try {
+        const payload = decodeJwt(response.credential);
+        const email = payload.email.toLowerCase();
+
+        // 僅允許管理者登入
+        if (email !== ADMIN_EMAIL.toLowerCase()) {
+          alert(`【存取拒絕】\n您的帳號 (${email}) 並非系統管理者。\n本系統僅限管理者 ${ADMIN_EMAIL} 登入操作！`);
+          google.accounts.id.disableAutoSelect();
+          return;
+        }
+
+        // 登入成功
+        appState.currentUser = {
+          email: payload.email,
+          name: payload.name,
+          picture: payload.picture
+        };
+
+        // 更新 UI
+        document.getElementById('googleBtnContainer').classList.add('hidden');
+        document.getElementById('userInfoContainer').classList.remove('hidden');
+        document.getElementById('userAvatar').src = payload.picture || '';
+        document.getElementById('userName').textContent = payload.name || '管理者';
+        document.getElementById('userEmailDisplay').textContent = payload.email;
+        
+        // 解除表單鎖定遮罩
+        document.getElementById('authLockMask').classList.add('hidden');
+
+      } catch (err) {
+        console.error('JWT 解析失敗:', err);
+        alert('登入過程發生錯誤，請稍後重試！');
+      }
+    }
+
+    // 解析 Google JWT Token
+    function decodeJwt(token) {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      return JSON.parse(jsonPayload);
+    }
+
+    function bindEvents() {
+      // 登出按鈕
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        appState.currentUser = null;
+        document.getElementById('googleBtnContainer').classList.remove('hidden');
+        document.getElementById('userInfoContainer').classList.add('hidden');
+        document.getElementById('authLockMask').classList.remove('hidden');
+        google.accounts.id.disableAutoSelect();
+      });
+
+      // 收入/支出切換
+      const btnIncome = document.getElementById('btnTypeIncome');
+      const btnExpense = document.getElementById('btnTypeExpense');
+      const incomeFields = document.getElementById('incomeFields');
+      const expenseFields = document.getElementById('expenseFields');
+
+      btnIncome.addEventListener('click', () => {
+        appState.currentType = 'income';
+        btnIncome.className = 'py-1.5 text-xs font-semibold rounded-md bg-white text-emerald-600 shadow-sm transition';
+        btnExpense.className = 'py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-rose-600 transition';
+        incomeFields.classList.remove('hidden');
+        expenseFields.classList.add('hidden');
+      });
+
+      btnExpense.addEventListener('click', () => {
+        appState.currentType = 'expense';
+        btnExpense.className = 'py-1.5 text-xs font-semibold rounded-md bg-white text-rose-600 shadow-sm transition';
+        btnIncome.className = 'py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-emerald-600 transition';
+        expenseFields.classList.remove('hidden');
+        incomeFields.classList.add('hidden');
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', fetchData);
+      document.getElementById('monthFilter').addEventListener('change', (e) => {
+        filterRecords(e.target.value);
+      });
+      document.getElementById('recordForm').addEventListener('submit', handleFormSubmit);
+    }
+
+    // 抓取試算表資料
+    async function fetchData() {
+      if (GAS_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=getAll`);
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          appState.records = data.records;
+          appState.summary = data.summary;
+
+          populateDropdowns(data.settings);
+          renderSummary();
+          populateMonthFilter(data.summary.monthly);
+          filterRecords(document.getElementById('monthFilter').value);
+        } else {
+          alert('取得資料失敗：' + data.message);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // 填入 Datalist (姓名 A2:A, 收入品項 B2:B, 支出品項 C2:C)
+    function populateDropdowns(settings) {
+      // 1. 姓名 Datalist
+      const nameDatalist = document.getElementById('nameList');
+      nameDatalist.innerHTML = '';
+      (settings.members || []).forEach(member => {
+        nameDatalist.innerHTML += `<option value="${member}"></option>`;
+      });
+
+      // 2. 收入品項 Datalist
+      const incomeDatalist = document.getElementById('incomeList');
+      incomeDatalist.innerHTML = '';
+      (settings.incomeCategories || []).forEach(item => {
+        incomeDatalist.innerHTML += `<option value="${item}"></option>`;
+      });
+
+      // 3. 支出品項 Datalist
+      const expenseDatalist = document.getElementById('expenseList');
+      expenseDatalist.innerHTML = '';
+      (settings.expenseCategories || []).forEach(item => {
+        expenseDatalist.innerHTML += `<option value="${item}"></option>`;
+      });
+    }
+
+    function renderSummary() {
+      const summary = appState.summary;
+      document.getElementById('totalBalance').textContent = `NT$ ${formatNumber(summary.balance || 0)}`;
+      document.getElementById('totalIncome').textContent = `NT$ ${formatNumber(summary.totalIncome || 0)}`;
+      document.getElementById('totalExpense').textContent = `NT$ ${formatNumber(summary.totalExpense || 0)}`;
+    }
+
+    function populateMonthFilter(monthly) {
+      const filter = document.getElementById('monthFilter');
+      const currentVal = filter.value;
+      filter.innerHTML = '<option value="ALL">全部歷史紀錄</option>';
+
+      const months = Object.keys(monthly || {}).sort().reverse();
+      months.forEach(m => {
+        if (m !== '未分類') {
+          filter.innerHTML += `<option value="${m}">${m} 月份</option>`;
+        }
+      });
+      filter.value = currentVal;
+    }
+
+    function filterRecords(selectedMonth) {
+      const records = appState.records;
+      const tbody = document.getElementById('recordTableBody');
+      const summaryLabel = document.getElementById('selectedMonthSummary');
+      tbody.innerHTML = '';
+
+      let filtered = records;
+      if (selectedMonth !== 'ALL') {
+        filtered = records.filter(r => r.date.startsWith(selectedMonth));
+        const monthData = appState.summary.monthly[selectedMonth] || { income: 0, expense: 0, balance: 0 };
+        summaryLabel.innerHTML = `
+          ${selectedMonth} 統計：
+          收入 <span class="font-bold text-emerald-600">+${formatNumber(monthData.income)}</span> / 
+          支出 <span class="font-bold text-rose-600">-${formatNumber(monthData.expense)}</span> / 
+          結餘 <span class="font-bold text-indigo-700">${formatNumber(monthData.balance)}</span>
+        `;
+      } else {
+        summaryLabel.textContent = '檢視所有歷史明細，可使用下拉選單篩選月份';
+      }
+
+      document.getElementById('recordCount').textContent = `共 ${filtered.length} 筆`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">查無收支記錄</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(row => {
+        const isIncome = row.incomeAmount > 0;
+        const item = isIncome ? row.incomeItem : row.expenseItem;
+        const amount = isIncome ? row.incomeAmount : row.expenseAmount;
+        const amountClass = isIncome ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold';
+        const sign = isIncome ? '+' : '-';
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3 px-2 text-slate-500 font-mono text-xs">${row.date}</td>
+            <td class="py-3 px-2 font-medium">${row.name || '-'}</td>
+            <td class="py-3 px-2">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs ${isIncome ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+                ${item || (isIncome ? '收入' : '支出')}
+              </span>
+            </td>
+            <td class="py-3 px-2 text-right ${amountClass}">${sign}NT$ ${formatNumber(amount)}</td>
+            <td class="py-3 px-2 text-slate-400 text-xs truncate max-w-[150px]">${row.note || '-'}</td>
+          </tr>
+        `;
+      });
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+
+      // 檢查是否為管理者登入
+      if (!appState.currentUser || appState.currentUser.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        alert('請先使用管理者 Google 帳號登入！');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitBtn');
+      const date = document.getElementById('formDate').value;
+      const name = document.getElementById('formName').value.trim(); // 選填
+      const note = document.getElementById('formNote').value;
+
+      let incomeItem = '', incomeAmount = 0;
+      let expenseItem = '', expenseAmount = 0;
+
+      if (appState.currentType === 'income') {
+        incomeItem = document.getElementById('formIncomeItem').value;
+        incomeAmount = parseFloat(document.getElementById('formIncomeAmount').value) || 0;
+        if (incomeAmount <= 0) {
+          alert('請輸入大於 0 的收入金額');
+          return;
+        }
+      } else {
+        expenseItem = document.getElementById('formExpenseItem').value;
+        expenseAmount = parseFloat(document.getElementById('formExpenseAmount').value) || 0;
+        if (expenseAmount <= 0) {
+          alert('請輸入大於 0 的支出金額');
+          return;
+        }
+      }
+
+      const payload = {
+        userEmail: appState.currentUser.email, // 附帶登入者信箱以利後端驗證
+        date,
+        name,
+        incomeItem,
+        incomeAmount,
+        expenseItem,
+        expenseAmount,
+        note
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="ph ph-spinner-gap animate-spin"></i> 同步儲存中...`;
+
+      try {
+        const response = await fetch(GAS_API_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (result.status === 'success') {
+          alert(result.message || '儲存成功！');
+          document.getElementById('formName').value = '';
+          document.getElementById('formIncomeItem').value = '';
+          document.getElementById('formIncomeAmount').value = '';
+          document.getElementById('formExpenseItem').value = '';
+          document.getElementById('formExpenseAmount').value = '';
+          document.getElementById('formNote').value = '';
+
+          fetchData();
+        } else {
+          alert('【儲存失敗】' + result.message);
+        }
+
+      } catch (err) {
+        console.error(err);
+        alert('連線失敗，請檢查網路連線或 Apps Script 部署設定！');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<i class="ph ph-paper-plane-tilt"></i> 儲存並同步至試算表`;
+      }
+    }
+
+    function formatNumber(num) {
+      return Number(num).toLocaleString('zh-TW');
+    }
+
+    function setLoading(isLoading) {
+      const refreshBtn = document.getElementById('refreshBtn');
+      if (isLoading) {
+        refreshBtn.innerHTML = `<i class="ph ph-spinner-gap animate-spin"></i> 載入中`;
+      } else {
+        refreshBtn.innerHTML = `<i class="ph ph-arrows-clockwise text-slate-600"></i> 重新載入`;
+      }
+    }
+  </script>
+</body>
+</html>
