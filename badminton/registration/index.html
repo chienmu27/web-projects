@@ -3,34 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>羽球賽報名系統</title>
+  <title>羽球賽事獨立報名系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* 防止在行動設備上縮放時產生水平捲軸 */
-    body {
-      overflow-x: hidden;
-    }
+    body { overflow-x: hidden; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
 
-  <!-- 頂部賽事資訊 -->
   <header class="bg-blue-600 text-white shadow-md w-full">
     <div class="max-w-4xl mx-auto p-4 sm:p-6">
-      <h1 id="tourMainTitle" class="text-xl sm:text-2xl md:text-3xl font-bold mb-3 break-words">載入賽事資訊中...</h1>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+        <h1 id="tourMainTitle" class="text-xl sm:text-2xl md:text-3xl font-bold break-words">載入賽事資訊中...</h1>
+        <button id="btnSwitchTour" onclick="openTourPickerModal()" class="text-xs bg-blue-700/80 hover:bg-blue-800 px-3 py-1.5 rounded text-blue-100 border border-blue-400 self-start sm:self-center transition">
+          🔄 切換賽事
+        </button>
+      </div>
       <div id="tourDynamicSettings" class="bg-blue-700/60 p-3 rounded-lg text-xs sm:text-sm flex flex-wrap gap-x-6 gap-y-2 text-blue-50"></div>
     </div>
   </header>
 
   <main class="max-w-4xl mx-auto p-3 sm:p-4 md:p-6 space-y-5 sm:space-y-6 w-full">
 
-    <!-- 系統開放狀態提醒橫幅 -->
     <div id="statusBanner" class="p-3 sm:p-4 rounded-lg font-medium text-xs sm:text-sm flex items-center shadow hidden break-words"></div>
 
     <!-- 1. 報名資料查詢區塊 -->
     <div class="bg-white rounded-lg shadow p-4 sm:p-5">
       <h2 class="text-base sm:text-lg font-bold border-b pb-2 mb-3 text-slate-700 flex items-center gap-2">
-        <span>🔍</span> 報名資料查詢
+        <span>🔍</span> 本賽事報名資料查詢
       </h2>
       
       <div class="flex flex-col sm:flex-row gap-2">
@@ -44,7 +44,6 @@
         <button onclick="executeQuery()" class="bg-slate-700 hover:bg-slate-800 text-white px-6 py-2 rounded text-sm transition whitespace-nowrap w-full sm:w-auto">查詢</button>
       </div>
       
-      <!-- 查詢結果清單 -->
       <div id="queryResultArea" class="mt-4 hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm border min-w-[500px]">
@@ -63,7 +62,7 @@
       </div>
     </div>
 
-    <!-- 2. 新增報名表單區塊 (已修正 RWD 與手動輸入) -->
+    <!-- 2. 新增報名表單區塊 -->
     <fieldset id="regFormFieldset" class="bg-white rounded-lg shadow p-4 sm:p-5 space-y-4">
       <h2 class="text-base sm:text-lg font-bold border-b pb-2 text-slate-700 flex items-center gap-2">
         <span>📝</span> 新增報名項目
@@ -85,10 +84,7 @@
         </div>
       </div>
 
-      <!-- 選手填寫/選擇區 (修正排版超界並可直接鍵入姓名) -->
       <div class="space-y-3 bg-slate-50 p-3 sm:p-4 rounded border">
-        
-        <!-- 選手一 -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           <span class="text-sm font-semibold w-full sm:w-20 text-slate-700 shrink-0">選手一：</span>
           <div class="flex items-center gap-2 flex-1 w-full min-w-0">
@@ -97,7 +93,6 @@
           </div>
         </div>
 
-        <!-- 選手二 (雙打才顯示) -->
         <div id="player2Row" class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 hidden">
           <span class="text-sm font-semibold w-full sm:w-20 text-slate-700 shrink-0">選手二：</span>
           <div class="flex items-center gap-2 flex-1 w-full min-w-0">
@@ -105,7 +100,6 @@
             <button type="button" id="btnSelectPlayer2" onclick="openStudentModal('add', 2)" class="bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded text-xs sm:text-sm shrink-0 whitespace-nowrap transition">選擇選手</button>
           </div>
         </div>
-
       </div>
 
       <div class="text-right pt-2">
@@ -145,7 +139,22 @@
 
   </main>
 
-  <!-- 修改報名彈跳視窗 -->
+  <!-- 賽事切換視窗 -->
+  <div id="tourPickerModal" class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-[80] hidden">
+    <div class="bg-white rounded-lg max-w-md w-full p-5 space-y-4 max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="text-base sm:text-lg font-bold text-slate-800">選擇欲報名的賽事</h3>
+        <button onclick="closeTourPickerModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">每場賽事為獨立頁面，切換後將帶入專屬調查網址：</p>
+      <div class="overflow-y-auto flex-1 divide-y border rounded max-h-60" id="tourListContainer"></div>
+      <div class="text-right">
+        <button onclick="closeTourPickerModal()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded text-sm transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改資料視窗 -->
   <div id="editModal" class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 hidden">
     <div class="bg-white rounded-lg max-w-lg w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
       <div class="flex justify-between items-center border-b pb-2">
@@ -167,7 +176,6 @@
       </div>
 
       <div class="space-y-3 bg-slate-50 p-3 sm:p-4 rounded border">
-        <!-- 選手一 (修改) -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           <span class="text-sm font-semibold w-full sm:w-20 text-slate-700 shrink-0">選手一：</span>
           <div class="flex items-center gap-2 flex-1 w-full min-w-0">
@@ -175,7 +183,6 @@
             <button type="button" onclick="openStudentModal('edit', 1)" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs sm:text-sm shrink-0 whitespace-nowrap">選擇選手</button>
           </div>
         </div>
-        <!-- 選手二 (修改) -->
         <div id="editPlayer2Row" class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 hidden">
           <span class="text-sm font-semibold w-full sm:w-20 text-slate-700 shrink-0">選手二：</span>
           <div class="flex items-center gap-2 flex-1 w-full min-w-0">
@@ -192,7 +199,7 @@
     </div>
   </div>
 
-  <!-- 學生名單選擇彈跳視窗 -->
+  <!-- 學生選擇視窗 -->
   <div id="studentModal" class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-[70] hidden">
     <div class="bg-white rounded-lg max-w-md w-full p-4 sm:p-5 space-y-4 max-h-[85vh] flex flex-col shadow-2xl">
       <div class="flex justify-between items-center border-b pb-2">
@@ -210,6 +217,9 @@
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbx_NkPKSFQ32DwLREXMfKTnXs3wLPprRlnCp6pEaFDxLq-o5Tr4lVOXTMMxECMxDvYd/exec";
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentTid = urlParams.get("tid") || "";
+
     let isSystemOpen = true;
     let systemStatusMessage = "";
     let studentDatabase = [];
@@ -220,39 +230,106 @@
     let queryRecordsCache = [];
     let currentSearchType = "phone";
     let lastQueriedPhone = "";
+    let tournamentList = [];
 
     window.addEventListener("DOMContentLoaded", () => {
-      fetch(`${GAS_URL}?action=getInitData`)
+      // 🚀 關鍵提速：優先從 localStorage 讀取秒開畫面 (0.05秒渲染)
+      loadFromLocalCache();
+
+      fetchTournaments();
+      fetchInitData();
+    });
+
+    // 從瀏覽器快取預先載入
+    function loadFromLocalCache() {
+      const cacheKey = "badminton_cache_" + (currentTid || "default");
+      const cachedStr = localStorage.getItem(cacheKey);
+      if (cachedStr) {
+        try {
+          const cachedData = JSON.parse(cachedStr);
+          renderUIWithData(cachedData);
+        } catch (e) {}
+      }
+    }
+
+    function renderUIWithData(data) {
+      if (data.statusInfo) {
+        isSystemOpen = data.statusInfo.isOpen;
+        systemStatusMessage = data.statusInfo.message;
+        applySystemStatus(data.statusInfo);
+      }
+
+      const settings = data.settings || [];
+      const pageTitle = (settings.length > 0 && (settings[0].value || settings[0].title)) ? (settings[0].value || settings[0].title) : data.tourName;
+      document.getElementById("tourMainTitle").innerText = pageTitle;
+      document.title = pageTitle + " - 報名系統";
+
+      const detailsContainer = document.getElementById("tourDynamicSettings");
+      detailsContainer.innerHTML = settings.slice(1).map(item => {
+        if (!item.value) return '';
+        const isUrl = item.value.startsWith("http://") || item.value.startsWith("https://");
+        const valHtml = isUrl ? `<a href="${item.value}" target="_blank" class="underline text-yellow-200 hover:text-white">${item.title}</a>` : item.value;
+        return `<div><strong>${item.title}：</strong>${valHtml}</div>`;
+      }).join("");
+
+      studentDatabase = data.students || [];
+      allCategories = data.categories || [];
+      allEvents = data.events || [];
+
+      renderCategoryOptions('add');
+      renderCategoryOptions('edit');
+    }
+
+    function fetchTournaments() {
+      fetch(`${GAS_URL}?action=getTournaments`)
         .then(res => res.json())
         .then(data => {
           if (data.success) {
-            if (data.statusInfo) {
-              isSystemOpen = data.statusInfo.isOpen;
-              systemStatusMessage = data.statusInfo.message;
-              applySystemStatus(data.statusInfo);
+            tournamentList = data.list || [];
+            if (!currentTid && tournamentList.length > 0) {
+              openTourPickerModal();
             }
-
-            const settings = data.settings || [];
-            if (settings.length > 0) {
-              document.getElementById("tourMainTitle").innerText = settings[0].value || settings[0].title;
-              const detailsContainer = document.getElementById("tourDynamicSettings");
-              detailsContainer.innerHTML = settings.slice(1).map(item => {
-                if (!item.value) return '';
-                const isUrl = item.value.startsWith("http://") || item.value.startsWith("https://");
-                const valHtml = isUrl ? `<a href="${item.value}" target="_blank" class="underline text-yellow-200 hover:text-white">${item.title}</a>` : item.value;
-                return `<div><strong>${item.title}：</strong>${valHtml}</div>`;
-              }).join("");
-            }
-
-            studentDatabase = data.students || [];
-            allCategories = data.categories || [];
-            allEvents = data.events || [];
-
-            renderCategoryOptions('add');
-            renderCategoryOptions('edit');
           }
         });
-    });
+    }
+
+    function openTourPickerModal() {
+      const container = document.getElementById("tourListContainer");
+      if (tournamentList.length === 0) {
+        container.innerHTML = `<div class="p-3 text-center text-slate-400 text-sm">無其他賽事資訊或請由「賽事清單」工作表設定</div>`;
+      } else {
+        container.innerHTML = tournamentList.map(t => `
+          <div onclick="switchTournament('${t.tid}')" class="p-3 hover:bg-blue-50 cursor-pointer flex justify-between items-center text-sm ${t.tid === currentTid ? 'bg-blue-50 font-bold text-blue-600' : ''}">
+            <span>${t.name}</span>
+            <span class="text-xs bg-slate-200 px-2 py-0.5 rounded text-slate-600">${t.tid}</span>
+          </div>
+        `).join("");
+      }
+      document.getElementById("tourPickerModal").classList.remove("hidden");
+    }
+
+    function closeTourPickerModal() {
+      document.getElementById("tourPickerModal").classList.add("hidden");
+    }
+
+    function switchTournament(tid) {
+      const currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.set("tid", tid);
+      window.location.href = currentUrl.toString();
+    }
+
+    function fetchInitData() {
+      fetch(`${GAS_URL}?action=getInitData&tid=${encodeURIComponent(currentTid)}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            // 更新本機快取
+            const cacheKey = "badminton_cache_" + (currentTid || "default");
+            localStorage.setItem(cacheKey, JSON.stringify(data));
+            renderUIWithData(data);
+          }
+        });
+    }
 
     function applySystemStatus(statusInfo) {
       const banner = document.getElementById("statusBanner");
@@ -414,12 +491,12 @@
 
       fetch(GAS_URL, {
         method: "POST",
-        body: JSON.stringify({ op: "add", phone, list: stagingList })
+        body: JSON.stringify({ op: "add", tid: currentTid, phone, list: stagingList })
       })
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          alert("報名完成！已成功寫入試算表。");
+          alert("報名完成！已成功寫入本賽事資料表。");
           stagingList = [];
           renderStagingTable();
           document.getElementById("searchType").value = "phone";
@@ -448,7 +525,7 @@
       tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-slate-400">查詢中...</td></tr>`;
       area.classList.remove("hidden");
 
-      fetch(`${GAS_URL}?action=queryData&type=${encodeURIComponent(type)}&keyword=${encodeURIComponent(keyword)}`)
+      fetch(`${GAS_URL}?action=queryData&tid=${encodeURIComponent(currentTid)}&type=${encodeURIComponent(type)}&keyword=${encodeURIComponent(keyword)}`)
         .then(res => res.json())
         .then(data => {
           if (data.success && data.records.length > 0) {
@@ -474,7 +551,7 @@
               </tr>
             `).join("");
           } else {
-            tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-red-400">查無相關報名紀錄</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-red-400">查無本賽事相關報名紀錄</td></tr>`;
           }
         });
     }
@@ -523,7 +600,7 @@
 
       fetch(GAS_URL, {
         method: "POST",
-        body: JSON.stringify({ op: "update", phone, item })
+        body: JSON.stringify({ op: "update", tid: currentTid, phone, item })
       })
       .then(res => res.json())
       .then(data => {
@@ -543,7 +620,7 @@
 
       fetch(GAS_URL, {
         method: "POST",
-        body: JSON.stringify({ op: "delete", id })
+        body: JSON.stringify({ op: "delete", tid: currentTid, id })
       })
       .then(res => res.json())
       .then(data => {
